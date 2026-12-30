@@ -72,6 +72,23 @@ h2.long{font-size:30px;padding-top:12px;overflow-wrap:anywhere}
 .in .chk i{background:var(--ink);border-color:var(--ink);color:#fff}
 .in .who,.in .ppl{color:var(--soft)}
 .in .who b{font-weight:400}
+.tb{display:inline-block;margin:3px 0 -4px;padding:5px 10px 5px 0;min-height:32px;font-size:14px;text-align:left}
+.tb.no{color:var(--soft)}
+.tb b{font-size:15px}
+.sync{display:block;width:100%;margin-top:6px;min-height:32px;font-size:14px;color:var(--soft)}
+.sync.bad{color:#a11212}
+.sync.off{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+ol{padding-left:22px;margin:0 0 16px;line-height:1.5}
+ol li{margin-bottom:8px}
+a{color:inherit;text-underline-offset:4px}
+#pdf{position:fixed;inset:0;z-index:10;background:#e9e9e9;overflow:auto;-webkit-overflow-scrolling:touch}
+#pdf nav{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top);z-index:1}
+#pdf .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:8px}
+#pdf .top button{height:46px}
+#pback{font-size:17px;padding-right:18px}
+#psave{background:var(--ink);color:#fff;padding:0 18px}
+#pages{padding:18px;display:grid;gap:18px;justify-content:center}
+#pages canvas{display:block;width:100%;max-width:760px;height:auto;background:#fff;border:1px solid #cfcfcf}
 .empty{padding:48px 0;text-align:center;color:var(--soft)}
 .empty button{color:var(--ink);text-decoration:underline;text-underline-offset:4px;height:44px}
 footer{border-top:1px solid var(--line);margin-top:44px!important;padding-top:18px!important;padding-bottom:calc(100px + env(safe-area-inset-bottom))!important;font-size:14px;color:var(--soft)}
@@ -98,6 +115,7 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
 #lock .err{color:#a11212;min-height:1.4em}
 @media(prefers-reduced-motion:reduce){.acts{transition:none}}
 @media(min-width:600px){:root{--col:120px}h1{font-size:34px}h2{font-size:64px}h2.long{font-size:36px}}
+@media(min-width:820px){.wrap{max-width:1100px;padding-left:28px;padding-right:28px}:root{--col:92px}#list.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 44px;align-items:start}}
 </style>
 </head>
 <body>
@@ -111,6 +129,7 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
 <div id="app" hidden>
   <header class="wrap">
     <h1>Ρεβεγιόν Πρωτοχρονιάς</h1><p>Country Inn · 31 Δεκεμβρίου 2026</p>
+    <button class="sync" id="sync"></button>
     <div class="stats" id="stats"></div>
   </header>
   <div class="bar"><div class="wrap">
@@ -124,8 +143,9 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
   <main class="wrap" id="list"></main>
   <footer class="wrap">
     <p id="off"></p>
+    <div><button id="mkpdf">Αποθήκευση σε PDF</button><button id="link">Αποστολή link σε άλλον</button><button id="setup">Ρυθμίσεις συγχρονισμού</button></div>
     <div><button id="send">Αποστολή λίστας</button><button id="load">Φόρτωση λίστας</button></div>
-    <p>Κάθε κινητό κρατά τη δική του λίστα. Με αποστολή και φόρτωση, οι αλλαγές δύο κινητών ενώνονται.</p>
+    <p>Η αποστολή και φόρτωση λίστας είναι για εφεδρεία, αν δεν υπάρχει καθόλου σήμα.</p>
     <input type="file" id="file" accept=".txt,.json,text/plain,application/json" hidden>
   </footer>
 </div>
@@ -139,6 +159,30 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
   <p id="ferr" role="alert" style="color:#a11212;margin:0" hidden></p>
   <div class="end"><button type="button" id="cancel">Άκυρο</button><button type="submit">Αποθήκευση</button></div>
 </form></dialog>
+<dialog id="tdlg" aria-labelledby="tt"><form id="tform" novalidate>
+  <h3 id="tt"></h3>
+  <label>Αριθμός τραπεζιού<input name="t" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
+  <div class="end"><button type="button" id="tcancel">Άκυρο</button><button type="submit">Αποθήκευση</button></div>
+  <div class="end"><button type="button" id="tnext">Αποθήκευση και επόμενη χωρίς τραπέζι</button></div>
+</form></dialog>
+<dialog id="sdlg" aria-labelledby="st"><form id="sform" novalidate>
+  <h3 id="st">Συγχρονισμός σε όλους</h3>
+  <p id="sinfo" style="margin:0 0 14px"></p>
+  <ol>
+    <li><a id="tokurl" target="_blank" rel="noopener">Άνοιξε τη σελίδα κλειδιού του GitHub</a> με τον λογαριασμό σου.</li>
+    <li>Στο <b>Repository access</b> διάλεξε <b>Only select repositories</b> και μετά το <b id="rname"></b>.</li>
+    <li>Στα <b>Permissions</b> έλεγξε ότι υπάρχει <b>Contents: Read and write</b>.</li>
+    <li>Πάτα <b>Generate token</b>, αντίγραψε το κλειδί και κόλλησέ το εδώ.</li>
+  </ol>
+  <label>Κλειδί GitHub<input name="k" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
+  <p id="serr" role="alert" style="color:#a11212;margin:0 0 8px" hidden></p>
+  <div class="end"><button type="button" id="scancel">Κλείσιμο</button><button type="submit" id="sgo">Ενεργοποίηση</button></div>
+</form></dialog>
+<div id="pdf" role="dialog" aria-label="Προεπισκόπηση PDF" hidden>
+  <nav><div class="wrap"><div class="top"><button id="pback">‹ Πίσω</button><button id="psave">Αποθήκευση PDF</button></div>
+  <div class="sort" id="psort" role="group" aria-label="Ταξινόμηση PDF"><button data-s="az">Αλφαβητικά</button><button data-s="ppl">Άτομα</button><button data-s="tbl">Τραπέζι</button></div></div></nav>
+  <div id="pages"></div>
+</div>
 <script>
 'use strict';
 const SEED = {"id":"1798561990627","it":400000,"salt":"WWXMuXOqjluSyxzPURV6TA==","iv":"smngKhHD3LUvMXz7","ct":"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"};
@@ -206,7 +250,7 @@ function show() {
   $('lock').hidden = true; $('app').hidden = false;
   // Το iPhone κρατά ξεχωριστή μνήμη για το εικονίδιο της αρχικής οθόνης: ο κωδικός μένει στη διεύθυνση.
   if (tidy(location.hash) !== db.code) history.replaceState(null, '', '#' + db.code);
-  render();
+  render(); status(); pull();
   navigator.storage?.persist?.().catch(() => {});
 }
 $('unlock').onclick = async () => {
@@ -219,6 +263,13 @@ $('unlock').onclick = async () => {
 $('code').onkeydown = e => { if (e.key === 'Enter') $('unlock').click(); };
 
 /* Εμφάνιση */
+function grouped(l, by) {
+  const key = { az: r => norm(r.s)[0]?.toUpperCase() || '–', ppl: r => String(r.p), tbl: r => r.t || '–' }[by], out = [];
+  l.sort((a, b) => (by === 'ppl' ? b.p - a.p : by === 'tbl' ? !a.t - !b.t || cmp(a.t, b.t) : 0) || byName(a, b));
+  for (const r of l) { const k = key(r); if (!out.length || out.at(-1)[0] !== k) out.push([k, []]); out.at(-1)[1].push(r); }
+  return out;
+}
+matchMedia('(min-width:820px)').addEventListener('change', () => db.recs.length && render());
 function render() {
   const all = live(), inn = all.filter(r => r.a), out = all.filter(r => !r.a);
   $('stats').innerHTML = [['all', 'Σύνολο', all], ['in', 'Ήρθαν', inn], ['out', 'Αναμένονται', out]].map(([k, t, l]) =>
@@ -231,20 +282,18 @@ function render() {
     const hay = norm([r.s, r.f, r.n].join(' '));
     return words.every(w => /^\d+$/.test(w) ? norm(r.t) === w : hay.includes(w));
   });
-  const key = { az: r => norm(r.s)[0]?.toUpperCase() || '–', ppl: r => String(r.p), tbl: r => r.t || '–' }[sort];
-  l.sort((a, b) => (sort === 'ppl' ? b.p - a.p : sort === 'tbl' ? !a.t - !b.t || cmp(a.t, b.t) : 0) || byName(a, b));
-  let h = '', cur = null;
-  for (const r of l) {
-    const k = key(r);
-    if (k !== cur) { h += (cur === null ? '' : '</div></section>') + `<section><h2${k.length > 2 ? ' class="long"' : ''}>${esc(k)}</h2><div class="rows">`; cur = k; }
-    const info = [r.t && 'Τραπέζι ' + r.t, r.n].filter(Boolean).join(' · ');
-    h += `<div class="row${r.a ? ' in' : ''}${openId === r.id ? ' open' : ''}" data-id="${esc(r.id)}">
+  const groups = grouped(l, sort), wide = matchMedia('(min-width:820px)').matches && groups.length > 1, html = groups.map(([k, rs]) =>
+    `<section><h2${k.length > 2 ? ' class="long"' : ''}>${esc(k)}</h2><div class="rows">` + rs.map(r => `<div class="row${r.a ? ' in' : ''}${openId === r.id ? ' open' : ''}" data-id="${esc(r.id)}">
 <div class="acts"><button class="edit">Επεξεργασία</button><button class="del">Διαγραφή</button></div>
-<div class="face"><div class="who"><b>${esc(r.s)}</b> ${esc(r.f)}${info ? `<small>${esc(info)}</small>` : ''}</div>
+<div class="face"><div class="who"><b>${esc(r.s)}</b> ${esc(r.f)}${r.n ? `<small>${esc(r.n)}</small>` : ''}<div><button class="tb${r.t ? '' : ' no'}" aria-label="Τραπέζι για ${esc(r.s)}">${r.t ? `Τραπέζι <b>${esc(r.t)}</b>` : '+ Τραπέζι'}</button></div></div>
 <div class="ppl"><b>${r.p}</b><small>${atoma(r.p)}</small></div>
-<button class="chk" role="checkbox" aria-checked="${r.a}" aria-label="Ήρθε: ${esc(r.s)}"><i><svg width="16" height="16" viewBox="0 0 16 16" style="stroke-width:2"><path d="M3 8.5l3.4 3.4L13 4.8"/></svg></i></button></div></div>`;
-  }
-  $('list').innerHTML = h ? h + '</div></section>' : `<div class="empty">${words.length ? 'Δεν βρέθηκε κράτηση με αυτό το όνομα' + (filter === 'all' ? '.' : ' σε αυτή την προβολή.') : filter === 'in' ? 'Δεν έχει έρθει κανείς ακόμα.' : filter === 'out' ? 'Έχουν έρθει όλοι.' : 'Η λίστα είναι άδεια.'}${filter !== 'all' ? '<br><button id="showall">Δες όλες τις κρατήσεις</button>' : ''}</div>`;
+<button class="chk" role="checkbox" aria-checked="${r.a}" aria-label="Ήρθε: ${esc(r.s)}"><i><svg width="16" height="16" viewBox="0 0 16 16" style="stroke-width:2"><path d="M3 8.5l3.4 3.4L13 4.8"/></svg></i></button></div></div>`).join('') + '</div></section>');
+  // Σε tablet: δύο στήλες, η αριστερή διαβάζεται ολόκληρη πριν από τη δεξιά
+  let cut = html.length, n = 0;
+  if (wide) { const tot = groups.reduce((a, x) => a + x[1].length + .6, 0); cut = groups.findIndex(x => (n += x[1].length + .6) >= tot / 2) + 1; }
+  $('list').classList.toggle('cols', wide);
+  const h = wide ? `<div>${html.slice(0, cut).join('')}</div><div>${html.slice(cut).join('')}</div>` : html.join('');
+  $('list').innerHTML = h || `<div class="empty">${words.length ? 'Δεν βρέθηκε κράτηση με αυτό το όνομα' + (filter === 'all' ? '.' : ' σε αυτή την προβολή.') : filter === 'in' ? 'Δεν έχει έρθει κανείς ακόμα.' : filter === 'out' ? 'Έχουν έρθει όλοι.' : 'Η λίστα είναι άδεια.'}${filter !== 'all' ? '<br><button id="showall">Δες όλες τις κρατήσεις</button>' : ''}</div>`;
 }
 function toast(msg, act, fn) {
   const t = $('toast'); clearTimeout(toastT);
@@ -252,7 +301,7 @@ function toast(msg, act, fn) {
   toastT = setTimeout(() => t.hidden = true, 6000);
 }
 $('toast').lastChild.onclick = () => { $('toast').hidden = true; undo && undo(); };
-const save = () => { store.set(); render(); };
+const save = () => { store.set(); render(); soon(); };
 const full = r => (r.s + ' ' + r.f).trim();
 
 $('stats').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.f; openId = null; render(); } };
@@ -296,6 +345,7 @@ L.addEventListener('click', e => {
     return toast('Διαγράφηκε: ' + full(r), 'Αναίρεση', () => { change(r, { x: false }); save(); });
   }
   if (openId) return setOpen(null);
+  if (e.target.closest('.tb')) return tableDlg(r);
   if (e.target.closest('.chk')) {
     change(r, { a: !r.a }); save();
     if (filter !== 'all') toast((r.a ? 'Ήρθε: ' : 'Αναμένεται: ') + full(r), 'Αναίρεση', () => { change(r, { a: !r.a }); save(); });
@@ -346,13 +396,223 @@ $('file').onchange = async e => {
 };
 addEventListener('storage', e => { if (e.key === KEY) { const s = store.get(); if (s) { db = s; render(); } } });
 
+/* Γρήγορη καταχώριση τραπεζιού */
+let tId = null;
+function tableDlg(r) {
+  tId = r.id; $('tt').textContent = `${full(r)} · ${r.p} ${atoma(r.p)}`;
+  const i = $('tform').elements.t; i.value = r.t; if (!$('tdlg').open) $('tdlg').showModal(); i.focus(); i.select();
+}
+function tableSave() { const r = get(tId), t = $('tform').elements.t.value.trim(); if (t !== r.t) { change(r, { t }); save(); } }
+$('tform').onsubmit = e => { e.preventDefault(); tableSave(); $('tdlg').close(); };
+$('tcancel').onclick = () => $('tdlg').close();
+$('tnext').onclick = () => {
+  tableSave();
+  const l = live().sort(byName), i = l.findIndex(r => r.id === tId), nx = [...l.slice(i + 1), ...l.slice(0, i)].find(r => !r.t);
+  if (nx) tableDlg(nx); else { $('tdlg').close(); toast('Όλες οι κρατήσεις έχουν τραπέζι.'); }
+};
+
+/* Συγχρονισμός: κρυπτογραφημένο αρχείο στο ίδιο repository, σε ξεχωριστό branch */
+const REPO = (() => {
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/); if (!m) return null;
+  return { o: m[1], r: location.pathname.split('/')[1] || location.hostname };
+})();
+const BR = 'list-data', enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = u => { let s = ''; for (const c of new Uint8Array(u)) s += String.fromCharCode(c); return btoa(s); };
+let ck, state = '', busy = false, again = false, timer, last = 0, keyTry = 0;
+const ckey = () => ck ||= crypto.subtle.importKey('raw', enc.encode(db.code), 'PBKDF2', false, ['deriveKey'])
+  .then(k => crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('country-inn-sync-v1'), iterations: 400000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']));
+async function seal(o) { const iv = crypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await ckey(), enc.encode(JSON.stringify(o)))) }); }
+async function unseal(t) { const o = JSON.parse(t); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(o.iv) }, await ckey(), bytes(o.ct)))); }
+async function api(path, opt = {}, token = db.token) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO.o}/${REPO.r}${path}`, { ...opt, cache: 'no-store', signal: ctl.signal,
+      headers: { Accept: 'application/vnd.github+json', ...(token && { Authorization: 'Bearer ' + token }) } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(body.message || res.status), { status: res.status });
+    return body;
+  } finally { clearTimeout(t); }
+}
+async function read(name, token) {
+  try { const f = await api(`/contents/${name}?ref=${BR}`, {}, token); return { sha: f.sha, text: atob(f.content.replace(/\s/g, '')) }; }
+  catch (e) { if (e.status === 404) return null; throw e; }
+}
+const write = (name, text, sha, token) => api(`/contents/${name}`, { method: 'PUT', body: JSON.stringify({ message: 'Ενημέρωση λίστας', content: btoa(text), branch: BR, ...(sha && { sha }) }) }, token);
+async function findToken() {
+  if (Date.now() - keyTry < 120000) return false; keyTry = Date.now();
+  const k = await read('key.json', ''); if (!k) return false;
+  const t = (await unseal(k.text)).token; if (t === db.token) return false;
+  db.token = t; store.set(); return true;
+}
+async function pull() {
+  clearTimeout(timer);
+  if (!REPO || !db.code || !crypto.subtle) return;
+  if (busy) { again = true; return; }
+  busy = true; again = false;
+  try {
+    if (!db.token && !await findToken()) { state = 'none'; }
+    else {
+      for (let i = 0; ; i++) {
+        const f = await read('sync.json'), theirs = f ? (await unseal(f.text)).recs.map(clean).filter(Boolean) : [];
+        if (g?.on) { again = true; break; }
+        if (merge(theirs)) { store.set(); if (!g) render(); }
+        const m = new Map(theirs.map(r => [r.id, r]));
+        if (!db.recs.some(r => { const o = m.get(r.id); return !o || Object.keys(GROUPS).some(k => (r.u[k] || 0) > (o.u[k] || 0)); })) break;
+        try { await write('sync.json', await seal({ recs: db.recs }), f?.sha); break; }
+        catch (e) { if (![409, 422].includes(e.status) || i > 5) throw e; await new Promise(r => setTimeout(r, 200 + Math.random() * 900)); }
+      }
+      state = 'ok'; last = Date.now();
+    }
+  } catch (e) {
+    state = !e.status ? 'offline' : e.status === 401 ? 'key' : e.status === 403 || e.status === 429 ? 'wait' : 'err';
+    if (e.status === 401) try { if (await findToken()) again = true; } catch {}
+    if (!e.status && !db.token) keyTry = 0;
+  }
+  busy = false; status();
+  timer = setTimeout(pull, again ? 300 : document.hidden ? 60000 : state === 'wait' ? 60000 : 8000);
+}
+function soon() { if (busy) { again = true; return; } clearTimeout(timer); timer = setTimeout(pull, 900); }
+addEventListener('online', () => pull());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+function status() {
+  const el = $('sync'), hm = last && new Date(last).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const [t, c] = !REPO ? ['Ο συγχρονισμός δουλεύει μόνο από τη διεύθυνση github.io', ''] : ({
+    ok: ['Συγχρονισμένο σε όλους · ' + hm, ''],
+    none: ['Ενεργοποίηση συγχρονισμού σε όλους', 'off'],
+    offline: ['Χωρίς σήμα. Οι αλλαγές σου θα σταλούν μόλις επανέλθει.', ''],
+    key: ['Το κλειδί GitHub έληξε ή δεν ισχύει. Πάτα εδώ.', 'bad'],
+    wait: ['Το GitHub ζητά αναμονή. Ξαναδοκιμάζει σε 1 λεπτό.', 'bad'],
+    err: ['Δεν έγινε συγχρονισμός. Ξαναδοκιμάζει.', 'bad'] }[state] || ['Έλεγχος για αλλαγές…', '']);
+  if (el.textContent !== t) el.textContent = t; el.className = 'sync ' + c;
+}
+function setup() {
+  $('serr').hidden = true; $('sform').elements.k.value = '';
+  $('sinfo').textContent = !REPO ? 'Άνοιξε πρώτα την εφαρμογή από τη διεύθυνσή της στο GitHub (….github.io).' : state === 'ok' ? 'Ο συγχρονισμός είναι ενεργός. Βάλε νέο κλειδί μόνο αν θέλεις να αλλάξεις το παλιό.' : 'Γίνεται μία φορά, από μία συσκευή. Οι υπόλοιπες συνδέονται μόνες τους.';
+  $('rname').textContent = REPO ? REPO.r : 'repository της λίστας';
+  $('tokurl').href = 'https://github.com/settings/personal-access-tokens/new?name=Country+Inn+lista&expires_in=30&contents=write' + (REPO ? '&target_name=' + encodeURIComponent(REPO.o) : '');
+  $('sgo').disabled = !REPO; $('sdlg').showModal();
+}
+$('setup').onclick = setup;
+$('sync').onclick = () => state === 'ok' || state === 'offline' ? pull() : setup();
+$('scancel').onclick = () => $('sdlg').close();
+$('sform').onsubmit = async e => {
+  e.preventDefault(); const token = $('sform').elements.k.value.trim(), bad = m => { $('serr').textContent = m; $('serr').hidden = false; };
+  if (!token) return bad('Κόλλησε το κλειδί από το GitHub.');
+  $('sgo').disabled = true; $('sgo').textContent = 'Σύνδεση…'; $('serr').hidden = true;
+  try {
+    const repo = await api('', {}, token);
+    try { await api('/git/ref/heads/' + BR, {}, token); }
+    catch (x) {
+      if (x.status !== 404) throw x;
+      const main = await api('/git/ref/heads/' + repo.default_branch, {}, token);
+      await api('/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + BR, sha: main.object.sha }) }, token);
+    }
+    const k = await read('key.json', token);
+    await write('key.json', await seal({ token }), k?.sha, token);
+    db.token = token; store.set(); $('sform').elements.k.value = ''; $('sdlg').close(); toast('Ο συγχρονισμός ενεργοποιήθηκε.'); pull();
+  } catch (x) {
+    bad(!x.status ? 'Δεν υπάρχει σύνδεση. Δοκίμασε ξανά με καλό σήμα.' : x.status === 401 ? 'Το κλειδί δεν είναι σωστό. Αντίγραψέ το ξανά ολόκληρο.' : x.status === 403 || x.status === 404 ? `Το κλειδί δεν έχει άδεια. Χρειάζεται το repository «${REPO.r}» και Contents: Read and write.` : 'Το GitHub απάντησε: ' + x.message);
+  }
+  $('sgo').disabled = false; $('sgo').textContent = 'Ενεργοποίηση';
+};
+$('link').onclick = async () => {
+  const url = location.origin + location.pathname + '#' + db.code;
+  if (navigator.share) { try { await navigator.share({ url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Το link αντιγράφηκε.'); } catch { prompt('Αντίγραψε το link:', url); }
+};
+
+/* PDF: οι σελίδες σχεδιάζονται στη συσκευή, άρα δουλεύει και χωρίς σήμα */
+let pSort = 'az', pFile = null, pRun = 0;
+async function drawPdf() {
+  const run = ++pRun; pFile = null; $('psave').disabled = true;
+  for (const b of $('psort').children) b.setAttribute('aria-pressed', b.dataset.s === pSort);
+  await Promise.all([300, 400, 650].map(w => document.fonts.load(w + ' 20px Commissioner', 'Αa1')));
+  if (run !== pRun) return;
+  const S = 8, W = 210, H = 297, M = 14, CW = 86, GAP = 10, LET = 17, BOT = H - 16, pages = [], all = live();
+  let c, col, y, top;
+  const font = (w, mm) => c.font = `${w} ${mm * S}px Commissioner, sans-serif`;
+  const text = (t, x, yy, w, mm, color = '#111', al = 'left', max) => {
+    c.fillStyle = color; c.textAlign = al; font(w, mm); let z = mm;
+    while (max && c.measureText(t).width > max * S && z > 2) font(w, z -= .1);
+    c.fillText(t, x * S, yy * S); return c.measureText(t).width / S;
+  };
+  const line = (x1, y1, x2, y2, color, w) => { c.strokeStyle = color; c.lineWidth = w * S; c.beginPath(); c.moveTo(x1 * S, y1 * S); c.lineTo(x2 * S, y2 * S); c.stroke(); };
+  const page = () => {
+    const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); pages.push(cv); col = 0;
+    if (pages.length === 1) {
+      text('Ρεβεγιόν Πρωτοχρονιάς', W / 2, 21, 300, 9, '#111', 'center');
+      text(`Country Inn · 31 Δεκεμβρίου 2026 · ${all.length} ${krat(all.length)} · ${sum(all)} ${atoma(sum(all))}`, W / 2, 28, 400, 3.7, '#555', 'center');
+      line(M, 33, W - M, 33, '#888', .25); top = 41;
+    } else top = 16;
+    y = top;
+  };
+  const next = () => { if (col) page(); else { col = 1; y = top; } };
+  // Μεγάλο όνομα: το μικρό όνομα πάει στη δεύτερη γραμμή αντί να μικραίνουν τα γράμματα
+  const room = r => CW - LET - 12 - (r.t && pSort !== 'tbl' ? 19 : 0);
+  const long = r => { font(650, 4); const a = c.measureText(r.s + ' ').width; font(400, 4); return !!r.f && (a + c.measureText(r.f).width) / S > room(r); };
+  const sub = r => [long(r) && r.f, r.n].filter(Boolean).join(' · '), hgt = r => sub(r) ? 11 : 7.6;
+  page();
+  for (const [k, rs] of grouped(all, pSort)) {
+    const need = Math.max(10, rs.reduce((a, r) => a + hgt(r), 0));
+    if (y + Math.min(need, 60) > BOT || (need <= 60 && y + need > BOT)) next();
+    let i = 0;
+    while (i < rs.length) {
+      const x = M + col * (CW + GAP), y0 = y; text(k, x, y + 8, 300, 10, '#111', 'left', LET - 3);
+      let first = true;
+      while (i < rs.length && (first || y + hgt(rs[i]) <= BOT)) {
+        const r = rs[i++], h = hgt(r), base = y + 5.2, nx = x + LET + 3;
+        if (!first) line(nx, y, x + CW, y, '#ddd', .2);
+        const tw = r.t && pSort !== 'tbl' ? 19 : 0, max = room(r), two = sub(r);
+        const sw = text(r.s + ' ', nx, base, 650, 4, '#111', 'left', max);
+        if (!long(r)) text(r.f, nx + sw, base, 400, 4);
+        if (two) text(two, nx, base + 4, 400, 3.2, '#555', 'left', max);
+        if (tw) text('Τρ. ' + r.t, x + CW - 9, base, 400, 3.8, '#333', 'right', tw - 2);
+        text(String(r.p), x + CW, base, 650, 4.6, '#111', 'right');
+        y += h; first = false;
+      }
+      y = Math.max(y, y0 + 10); line(x + LET, y0, x + LET, y, '#888', .25);
+      if (i < rs.length) next();
+    }
+    y += 5;
+  }
+  pages.forEach((p, i) => { c = p.getContext('2d'); text(`Σελίδα ${i + 1} από ${pages.length}`, W / 2, H - 8, 400, 3.2, '#666', 'center'); });
+  $('pages').replaceChildren(...pages);
+  const jpg = await Promise.all(pages.map(p => new Promise(r => p.toBlob(r, 'image/jpeg', .92)).then(b => b.arrayBuffer())));
+  if (run !== pRun) return;
+  const parts = [], off = []; let pos = 0;
+  const put = d => { const u = typeof d === 'string' ? enc.encode(d) : new Uint8Array(d); parts.push(u); pos += u.length; };
+  const obj = (n, ...d) => { off[n] = pos; put(n + ' 0 obj\n'); d.forEach(put); put('\nendobj\n'); };
+  put('%PDF-1.4\n');
+  obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+  obj(2, `<</Type/Pages/Count ${jpg.length}/Kids[${jpg.map((_, i) => 3 + i * 3 + ' 0 R').join(' ')}]>>`);
+  jpg.forEach((j, i) => {
+    const n = 3 + i * 3, q = 'q 595.28 0 0 841.89 0 0 cm /I Do Q';
+    obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`);
+    obj(n + 1, `<</Type/XObject/Subtype/Image/Width ${W * S}/Height ${H * S}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.byteLength}>>stream\n`, j, '\nendstream');
+    obj(n + 2, `<</Length ${q.length}>>stream\n${q}\nendstream`);
+  });
+  const x = pos; put(`xref\n0 ${off.length}\n0000000000 65535 f \n${off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${off.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  pFile = new File(parts, 'Lista-Revegion.pdf', { type: 'application/pdf' }); $('psave').disabled = false;
+}
+$('mkpdf').onclick = () => { pSort = sort; $('pdf').hidden = false; document.body.style.overflow = 'hidden'; history.pushState({ pdf: 1 }, '', location.href); $('pdf').scrollTop = 0; drawPdf(); };
+$('pback').onclick = () => history.back();
+addEventListener('popstate', () => { $('pdf').hidden = true; $('pages').replaceChildren(); pRun++; document.body.style.overflow = ''; });
+$('psort').onclick = e => { const b = e.target.closest('button'); if (b) { pSort = b.dataset.s; drawPdf(); } };
+$('psave').onclick = async () => {
+  if (!pFile) return;
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [pFile] })) { try { await navigator.share({ files: [pFile] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(pFile); a.download = pFile.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000);
+};
+
 /* Offline */
-if (/iP(hone|ad|od)/.test(navigator.userAgent)) $('mf').remove();
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) $('mf').remove();
 (async () => {
   const say = ok => $('off').textContent = ok ? 'Έτοιμο: δουλεύει και χωρίς ίντερνετ.' : 'Δεν έχει αποθηκευτεί ακόμα για χρήση χωρίς ίντερνετ. Άνοιξέ το μία φορά με καλό σήμα.';
   say(false);
   if (!('serviceWorker' in navigator)) return;
-  try { await navigator.serviceWorker.register('sw.js'); } catch {}
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !document.querySelector('dialog[open]') && $('pdf').hidden) location.reload(); });
+  try { await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch {}
   await navigator.serviceWorker.ready; say(true);
 })();
 start();

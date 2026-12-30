@@ -1,5 +1,5 @@
 // Offline: η εφαρμογή ανοίγει πάντα από το κινητό και ανανεώνεται στο παρασκήνιο όταν υπάρχει σήμα.
-const CACHE = 'country-inn-lista-v1';
+const CACHE = 'country-inn-lista-v2';
 const FILES = ['./index.html', './manifest.webmanifest', './icon.png'];
 const url = f => new URL(f, self.registration.scope).href;
 const fresh = f => new Request(url(f), { cache: 'reload' });
@@ -7,7 +7,9 @@ const fresh = f => new Request(url(f), { cache: 'reload' });
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(fresh))).then(() => self.skipWaiting())
 ));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('country-inn-lista-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())
+));
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;
