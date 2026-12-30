@@ -49,8 +49,16 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:
 .sort{display:flex;gap:22px}
 .sort button{height:44px;color:var(--soft);font-size:15px}
 .sort [aria-pressed=true]{color:var(--ink);font-weight:650}
+.kind{display:flex;margin-top:10px}
+.kind button{flex:1;height:44px;border:1px solid var(--line);margin-left:-1px;font-size:15px;white-space:nowrap}
+.kind button:first-child{margin-left:0}
+.kind [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.dr{display:inline-block;background:var(--ink);color:#fff;font-size:14px;padding:5px 10px;margin:5px 6px 1px 0;vertical-align:top;min-height:31px}
+.in .dr{background:#767676}
+.tick{display:flex!important;align-items:center;gap:12px;min-height:46px;color:var(--ink)!important;font-size:16px!important}
+.tick input{width:26px;height:26px;margin:0;appearance:auto;accent-color:var(--ink);flex:none}
 section{display:grid;grid-template-columns:var(--col) minmax(0,1fr);margin:30px 0}
-h2{margin:0;font-weight:300;font-size:50px;line-height:1;position:sticky;top:calc(118px + env(safe-area-inset-top));align-self:start;padding-top:4px}
+h2{margin:0;font-weight:300;font-size:50px;line-height:1;position:sticky;top:calc(172px + env(safe-area-inset-top));align-self:start;padding-top:4px}
 h2.long{font-size:30px;padding-top:12px;overflow-wrap:anywhere}
 .rows{border-left:1px solid var(--line)}
 .row{position:relative;overflow:hidden}
@@ -140,6 +148,7 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
       <button id="clear" aria-label="Καθαρισμός αναζήτησης" hidden><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15"/></svg></button></label>
       <button id="add" aria-label="Νέα κράτηση"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3v16M3 11h16"/></svg></button>
     </div>
+    <div class="kind" id="kind" role="group" aria-label="Φαγητό ή ποτό"></div>
     <div class="sort" id="sort" role="group" aria-label="Ταξινόμηση"><button data-s="az">Αλφαβητικά</button><button data-s="ppl">Άτομα</button><button data-s="tbl">Τραπέζι</button></div>
   </div></div>
   <main class="wrap" id="list"></main>
@@ -157,6 +166,7 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
   <label>Επώνυμο<input name="s" autocomplete="off" autocapitalize="words"></label>
   <label>Όνομα<input name="f" autocomplete="off" autocapitalize="words"></label>
   <div class="two"><label>Άτομα<input name="p" inputmode="numeric" autocomplete="off"></label><label>Τραπέζι<input name="t" autocomplete="off"></label></div>
+  <label class="tick"><input type="checkbox" name="drink">Μόνο για ποτό, χωρίς φαγητό</label>
   <label>Σχόλιο<input name="n" autocomplete="off"></label>
   <p id="ferr" role="alert" style="color:#a11212;margin:0" hidden></p>
   <div class="end"><button type="button" id="cancel">Άκυρο</button><button type="submit">Αποθήκευση</button></div>
@@ -182,6 +192,7 @@ form input{display:block;width:100%;height:46px;margin-top:3px;border:1px solid 
 </form></dialog>
 <div id="pdf" role="dialog" aria-label="Προεπισκόπηση PDF" hidden>
   <nav><div class="wrap"><div class="top"><button id="pback">‹ Πίσω</button><button id="psave">Αποθήκευση PDF</button></div>
+  <div class="kind" id="pkind" role="group" aria-label="Φαγητό ή ποτό στο PDF"></div>
   <div class="sort" id="psort" role="group" aria-label="Ταξινόμηση PDF"><button data-s="az">Αλφαβητικά</button><button data-s="ppl">Άτομα</button><button data-s="tbl">Τραπέζι</button></div></div></nav>
   <div id="pages"></div>
 </div>
@@ -264,6 +275,14 @@ $('unlock').onclick = async () => {
 };
 $('code').onkeydown = e => { if (e.key === 'Enter') $('unlock').click(); };
 
+/* Μόνο ποτό: γράφεται ως λέξη «Ποτό» στο σχόλιο, ώστε να το καταλαβαίνουν και οι παλιές εκδόσεις */
+const DR = /(^|[^\p{L}])(?:μόνο\s+)?(?:για\s+)?ποτ[όο](?!\p{L})/iu;
+const drink = r => DR.test(r.n);
+const rest = n => n.replace(DR, '$1').replace(/^[\s·,.\-]+|[\s·,\-]+$/g, '');
+let kind = 'all', pKind = 'all';
+const ofKind = (l, k) => k === 'all' ? l : l.filter(r => drink(r) === (k === 'drink'));
+const kinds = cur => [['all', 'Όλοι'], ['food', 'Φαγητό'], ['drink', 'Ποτό']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${cur === k}">${t} ${sum(ofKind(live(), k))}</button>`).join('');
+
 /* Εμφάνιση */
 const tag = (k, by) => by === 'ppl' ? atoma(+k) : by === 'tbl' ? (k === '–' ? 'χωρίς τραπέζι' : 'τραπέζι') : '';
 function grouped(l, by) {
@@ -274,7 +293,8 @@ function grouped(l, by) {
 }
 matchMedia('(min-width:820px)').addEventListener('change', () => db.recs.length && render());
 function render() {
-  const all = live(), inn = all.filter(r => r.a), out = all.filter(r => !r.a);
+  $('kind').innerHTML = kinds(kind);
+  const all = ofKind(live(), kind), inn = all.filter(r => r.a), out = all.filter(r => !r.a);
   $('stats').innerHTML = [['all', 'Σύνολο', all], ['in', 'Ήρθαν', inn], ['out', 'Αναμένονται', out]].map(([k, t, l]) =>
     `<button data-f="${k}" aria-pressed="${filter === k}"><b>${sum(l)}</b><span>${t}</span><small>${l.length} ${krat(l.length)}</small></button>`).join('');
   for (const b of $('sort').children) b.setAttribute('aria-pressed', b.dataset.s === sort);
@@ -288,7 +308,7 @@ function render() {
   const groups = grouped(l, sort), wide = matchMedia('(min-width:820px)').matches && groups.length > 1, html = groups.map(([k, rs]) =>
     `<section><h2${k.length > 2 ? ' class="long"' : ''}>${esc(k)}${tag(k, sort) ? `<small>${tag(k, sort)}</small>` : ''}</h2><div class="rows">` + rs.map(r => `<div class="row${r.a ? ' in' : ''}${openId === r.id ? ' open' : ''}" data-id="${esc(r.id)}">
 <div class="acts"><button class="edit">Επεξεργασία</button><button class="del">Διαγραφή</button></div>
-<div class="face"><div class="who"><b>${esc(r.s)}</b> ${esc(r.f)}${r.n ? `<small>${esc(r.n)}</small>` : ''}<div><button class="tb${r.t ? '' : ' no'}" aria-label="Τραπέζι για ${esc(r.s)}">${r.t ? `Τραπέζι <b>${esc(r.t)}</b>` : '+ Τραπέζι'}</button></div></div>
+<div class="face"><div class="who"><b>${esc(r.s)}</b> ${esc(r.f)}${rest(r.n) ? `<small>${esc(rest(r.n))}</small>` : ''}<div>${drink(r) ? '<span class="dr">Ποτό</span>' : ''}<button class="tb${r.t ? '' : ' no'}" aria-label="Τραπέζι για ${esc(r.s)}">${r.t ? `Τραπέζι <b>${esc(r.t)}</b>` : '+ Τραπέζι'}</button></div></div>
 <div class="ppl"><b>${r.p}</b><small>${atoma(r.p)}</small></div>
 <button class="chk" role="checkbox" aria-checked="${r.a}" aria-label="Ήρθε: ${esc(r.s)}"><i><svg width="16" height="16" viewBox="0 0 16 16" style="stroke-width:2"><path d="M3 8.5l3.4 3.4L13 4.8"/></svg></i></button></div></div>`).join('') + '</div></section>');
   // Σε tablet: δύο στήλες, η αριστερή διαβάζεται ολόκληρη πριν από τη δεξιά
@@ -296,7 +316,7 @@ function render() {
   if (wide) { const tot = groups.reduce((a, x) => a + x[1].length + .6, 0); cut = groups.findIndex(x => (n += x[1].length + .6) >= tot / 2) + 1; }
   $('list').classList.toggle('cols', wide);
   const h = wide ? `<div>${html.slice(0, cut).join('')}</div><div>${html.slice(cut).join('')}</div>` : html.join('');
-  $('list').innerHTML = h || `<div class="empty">${words.length ? 'Δεν βρέθηκε κράτηση με αυτό το όνομα' + (filter === 'all' ? '.' : ' σε αυτή την προβολή.') : filter === 'in' ? 'Δεν έχει έρθει κανείς ακόμα.' : filter === 'out' ? 'Έχουν έρθει όλοι.' : 'Η λίστα είναι άδεια.'}${filter !== 'all' ? '<br><button id="showall">Δες όλες τις κρατήσεις</button>' : ''}</div>`;
+  $('list').innerHTML = h || `<div class="empty">${words.length ? 'Δεν βρέθηκε κράτηση με αυτό το όνομα' + (filter === 'all' && kind === 'all' ? '.' : ' σε αυτή την προβολή.') : filter === 'in' ? 'Δεν έχει έρθει κανείς ακόμα.' : filter === 'out' ? 'Έχουν έρθει όλοι.' : 'Η λίστα είναι άδεια.'}${filter !== 'all' || kind !== 'all' ? '<br><button id="showall">Δες όλες τις κρατήσεις</button>' : ''}</div>`;
 }
 function toast(msg, act, fn) {
   const t = $('toast'); clearTimeout(toastT);
@@ -308,6 +328,7 @@ const save = () => { store.set(); render(); soon(); };
 const full = r => (r.s + ' ' + r.f).trim();
 
 $('stats').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.f; openId = null; render(); } };
+$('kind').onclick = e => { const b = e.target.closest('button'); if (b) { kind = b.dataset.k; openId = null; render(); toTop(); } };
 $('sort').onclick = e => { const b = e.target.closest('button'); if (b) { sort = b.dataset.s; openId = null; render(); toTop(); } };
 function toTop() { const y = document.querySelector('header').offsetHeight; if (scrollY > y) scrollTo(0, y); }
 $('q').oninput = () => { openId = null; render(); toTop(); };
@@ -338,7 +359,7 @@ addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 L.addEventListener('focusin', e => { if (e.target.closest('.acts') && e.target.matches(':focus-visible')) setOpen(e.target.closest('.row').dataset.id); });
 
 L.addEventListener('click', e => {
-  if (e.target.id === 'showall') { filter = 'all'; return render(); }
+  if (e.target.id === 'showall') { filter = kind = 'all'; return render(); }
   if (dragged) { dragged = false; return; }
   const row = e.target.closest('.row'); if (!row) return;
   const r = get(row.dataset.id);
@@ -360,6 +381,7 @@ const F = $('form').elements;
 function edit(r) {
   editId = r ? r.id : null; $('dt').textContent = r ? 'Επεξεργασία κράτησης' : 'Νέα κράτηση'; $('ferr').hidden = true;
   for (const k of 'sfptn') F[k].value = r ? r[k] : '';
+  F.drink.checked = r ? drink(r) : kind === 'drink'; F.n.value = r ? rest(r.n) : '';
   $('dlg').showModal(); if (!r) F.s.focus();
 }
 $('add').onclick = () => edit(null);
@@ -369,14 +391,14 @@ $('form').onsubmit = e => {
   const v = Object.fromEntries([...'sfptn'].map(k => [k, F[k].value.trim()])), p = /^\d{1,3}$/.test(v.p) ? +v.p : 0;
   const bad = !v.s ? ['s', 'Γράψε το επώνυμο.'] : !p ? ['p', 'Γράψε πόσα άτομα είναι.'] : null;
   if (bad) { $('ferr').textContent = bad[1]; $('ferr').hidden = false; return F[bad[0]].focus(); }
-  v.p = p;
+  v.p = p; if (F.drink.checked) v.n = ['Ποτό', rest(v.n)].filter(Boolean).join(' · ');
   if (editId) {
     const r = get(editId), diff = {}; for (const k in v) if (v[k] !== r[k]) diff[k] = v[k];
     change(r, diff);
   } else {
     const now = Date.now();
     db.recs.push({ id: 'n' + now.toString(36) + Math.random().toString(36).slice(2, 7), ...v, a: false, x: false, u: { d: now, t: now, a: 0 } });
-    filter = 'all'; $('q').value = '';
+    filter = kind = 'all'; $('q').value = '';
   }
   openId = null; $('dlg').close(); save(); toast(editId ? 'Αποθηκεύτηκε.' : 'Προστέθηκε: ' + full(v));
 };
@@ -528,10 +550,11 @@ $('link').onclick = async () => {
 let pSort = 'az', pFile = null, pRun = 0;
 async function drawPdf() {
   const run = ++pRun; pFile = null; $('psave').disabled = true;
+  $('pkind').innerHTML = kinds(pKind);
   for (const b of $('psort').children) b.setAttribute('aria-pressed', b.dataset.s === pSort);
   await Promise.all([300, 400, 650].map(w => document.fonts.load(w + ' 20px Commissioner', 'Αa1')));
   if (run !== pRun) return;
-  const S = 8, W = 210, H = 297, M = 14, CW = 86, GAP = 10, LET = 17, BOT = H - 16, pages = [], all = live();
+  const S = 8, W = 210, H = 297, M = 14, CW = 86, GAP = 10, LET = 17, BOT = H - 16, pages = [], all = ofKind(live(), pKind);
   let c, col, y, top;
   const font = (w, mm) => c.font = `${w} ${mm * S}px Commissioner, sans-serif`;
   const text = (t, x, yy, w, mm, color = '#111', al = 'left', max) => {
@@ -544,7 +567,7 @@ async function drawPdf() {
     const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); pages.push(cv); col = 0;
     if (pages.length === 1) {
       text('Ρεβεγιόν Πρωτοχρονιάς', W / 2, 21, 300, 9, '#111', 'center');
-      text(`Country Inn · 31 Δεκεμβρίου 2026 · ${all.length} ${krat(all.length)} · ${sum(all)} ${atoma(sum(all))}`, W / 2, 28, 400, 3.7, '#555', 'center');
+      text(`Country Inn · 31 Δεκεμβρίου 2026 · ${{ all: '', food: 'Φαγητό · ', drink: 'Μόνο ποτό · ' }[pKind]}${all.length} ${krat(all.length)} · ${sum(all)} ${atoma(sum(all))}`, W / 2, 28, 400, 3.7, '#555', 'center');
       line(M, 33, W - M, 33, '#888', .25); top = 41;
     } else top = 16;
     y = top;
@@ -600,9 +623,10 @@ async function drawPdf() {
   const x = pos; put(`xref\n0 ${off.length}\n0000000000 65535 f \n${off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size ${off.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
   pFile = new File(parts, 'Lista-Revegion.pdf', { type: 'application/pdf' }); $('psave').disabled = false;
 }
-$('mkpdf').onclick = () => { pSort = sort; $('pdf').hidden = false; document.body.style.overflow = 'hidden'; history.pushState({ pdf: 1 }, '', location.href); $('pdf').scrollTop = 0; drawPdf(); };
+$('mkpdf').onclick = () => { pSort = sort; pKind = kind; $('pdf').hidden = false; document.body.style.overflow = 'hidden'; history.pushState({ pdf: 1 }, '', location.href); $('pdf').scrollTop = 0; drawPdf(); };
 $('pback').onclick = () => history.back();
 addEventListener('popstate', () => { $('pdf').hidden = true; $('pages').replaceChildren(); pRun++; document.body.style.overflow = ''; });
+$('pkind').onclick = e => { const b = e.target.closest('button'); if (b) { pKind = b.dataset.k; drawPdf(); } };
 $('psort').onclick = e => { const b = e.target.closest('button'); if (b) { pSort = b.dataset.s; drawPdf(); } };
 $('psave').onclick = async () => {
   if (!pFile) return;
