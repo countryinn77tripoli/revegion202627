@@ -1,5 +1,5 @@
 // Offline: η εφαρμογή ανοίγει πάντα από το κινητό και ανανεώνεται στο παρασκήνιο όταν υπάρχει σήμα.
-const CACHE = 'country-inn-lista-v2';
+const CACHE = 'country-inn-lista-v3';
 const FILES = ['./index.html', './manifest.webmanifest', './icon.png'];
 const url = f => new URL(f, self.registration.scope).href;
 const fresh = f => new Request(url(f), { cache: 'reload' });

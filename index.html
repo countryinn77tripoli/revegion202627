@@ -74,7 +74,9 @@ h2.long{font-size:30px;padding-top:12px;overflow-wrap:anywhere}
 .in .who b{font-weight:400}
 .tb{display:inline-block;margin:3px 0 -4px;padding:5px 10px 5px 0;min-height:32px;font-size:14px;text-align:left}
 .tb.no{color:var(--soft)}
-.tb b{font-size:15px}
+.tb:not(.no){border:1px solid var(--line);padding:4px 9px;margin:5px 0 1px}
+.tb b,.in .tb b{font-size:16px;font-weight:650}
+h2 small{display:block;font-size:13px;font-weight:400;line-height:1.25;color:var(--soft);margin-top:5px;overflow-wrap:normal}
 .sync{display:block;width:100%;margin-top:6px;min-height:32px;font-size:14px;color:var(--soft)}
 .sync.bad{color:#a11212}
 .sync.off{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
@@ -263,6 +265,7 @@ $('unlock').onclick = async () => {
 $('code').onkeydown = e => { if (e.key === 'Enter') $('unlock').click(); };
 
 /* Εμφάνιση */
+const tag = (k, by) => by === 'ppl' ? atoma(+k) : by === 'tbl' ? (k === '–' ? 'χωρίς τραπέζι' : 'τραπέζι') : '';
 function grouped(l, by) {
   const key = { az: r => norm(r.s)[0]?.toUpperCase() || '–', ppl: r => String(r.p), tbl: r => r.t || '–' }[by], out = [];
   l.sort((a, b) => (by === 'ppl' ? b.p - a.p : by === 'tbl' ? !a.t - !b.t || cmp(a.t, b.t) : 0) || byName(a, b));
@@ -283,7 +286,7 @@ function render() {
     return words.every(w => /^\d+$/.test(w) ? norm(r.t) === w : hay.includes(w));
   });
   const groups = grouped(l, sort), wide = matchMedia('(min-width:820px)').matches && groups.length > 1, html = groups.map(([k, rs]) =>
-    `<section><h2${k.length > 2 ? ' class="long"' : ''}>${esc(k)}</h2><div class="rows">` + rs.map(r => `<div class="row${r.a ? ' in' : ''}${openId === r.id ? ' open' : ''}" data-id="${esc(r.id)}">
+    `<section><h2${k.length > 2 ? ' class="long"' : ''}>${esc(k)}${tag(k, sort) ? `<small>${tag(k, sort)}</small>` : ''}</h2><div class="rows">` + rs.map(r => `<div class="row${r.a ? ' in' : ''}${openId === r.id ? ' open' : ''}" data-id="${esc(r.id)}">
 <div class="acts"><button class="edit">Επεξεργασία</button><button class="del">Διαγραφή</button></div>
 <div class="face"><div class="who"><b>${esc(r.s)}</b> ${esc(r.f)}${r.n ? `<small>${esc(r.n)}</small>` : ''}<div><button class="tb${r.t ? '' : ' no'}" aria-label="Τραπέζι για ${esc(r.s)}">${r.t ? `Τραπέζι <b>${esc(r.t)}</b>` : '+ Τραπέζι'}</button></div></div>
 <div class="ppl"><b>${r.p}</b><small>${atoma(r.p)}</small></div>
@@ -548,29 +551,32 @@ async function drawPdf() {
   };
   const next = () => { if (col) page(); else { col = 1; y = top; } };
   // Μεγάλο όνομα: το μικρό όνομα πάει στη δεύτερη γραμμή αντί να μικραίνουν τα γράμματα
-  const room = r => CW - LET - 12 - (r.t && pSort !== 'tbl' ? 19 : 0);
-  const long = r => { font(650, 4); const a = c.measureText(r.s + ' ').width; font(400, 4); return !!r.f && (a + c.measureText(r.f).width) / S > room(r); };
-  const sub = r => [long(r) && r.f, r.n].filter(Boolean).join(' · '), hgt = r => sub(r) ? 11 : 7.6;
+  const ROOM = CW - LET - 3 - 19;
+  const long = r => { font(650, 4); const a = c.measureText(r.s + ' ').width; font(400, 4); return !!r.f && (a + c.measureText(r.f).width) / S > ROOM; };
+  const extra = r => (long(r) ? 1 : 0) + (r.t || r.n ? 1 : 0), hgt = r => 7.6 + 4.2 * extra(r);
   page();
   for (const [k, rs] of grouped(all, pSort)) {
-    const need = Math.max(10, rs.reduce((a, r) => a + hgt(r), 0));
+    const need = Math.max(pSort === 'az' ? 10 : 16, rs.reduce((a, r) => a + hgt(r), 0));
     if (y + Math.min(need, 60) > BOT || (need <= 60 && y + need > BOT)) next();
     let i = 0;
     while (i < rs.length) {
       const x = M + col * (CW + GAP), y0 = y; text(k, x, y + 8, 300, 10, '#111', 'left', LET - 3);
+      tag(k, pSort).split(' ').forEach((w, n) => w && text(w, x, y + 12 + n * 3.6, 400, 3.2, '#555'));
       let first = true;
       while (i < rs.length && (first || y + hgt(rs[i]) <= BOT)) {
         const r = rs[i++], h = hgt(r), base = y + 5.2, nx = x + LET + 3;
         if (!first) line(nx, y, x + CW, y, '#ddd', .2);
-        const tw = r.t && pSort !== 'tbl' ? 19 : 0, max = room(r), two = sub(r);
-        const sw = text(r.s + ' ', nx, base, 650, 4, '#111', 'left', max);
-        if (!long(r)) text(r.f, nx + sw, base, 400, 4);
-        if (two) text(two, nx, base + 4, 400, 3.2, '#555', 'left', max);
-        if (tw) text('Τρ. ' + r.t, x + CW - 9, base, 400, 3.8, '#333', 'right', tw - 2);
-        text(String(r.p), x + CW, base, 650, 4.6, '#111', 'right');
+        const sw = text(r.s + ' ', nx, base, 650, 4, '#111', 'left', ROOM); let ly = base;
+        if (r.f) long(r) ? text(r.f, nx, ly += 4.2, 400, 3.6, '#111', 'left', ROOM) : text(r.f, nx + sw, base, 400, 4);
+        if (r.t || r.n) {
+          ly += 4.4; const a = r.t ? text('Τραπέζι ', nx, ly, 400, 3.5) : 0, b = r.t ? text(r.t + ' ', nx + a, ly, 650, 3.9) : 0;
+          if (r.n) text((r.t ? '· ' : '') + r.n, nx + a + b, ly, 400, 3.2, '#555', 'left', CW - LET - 3 - a - b);
+        }
+        text(atoma(r.p), x + CW, base, 400, 3.2, '#555', 'right');
+        text(String(r.p), x + CW - 11, base, 650, 4.6, '#111', 'right');
         y += h; first = false;
       }
-      y = Math.max(y, y0 + 10); line(x + LET, y0, x + LET, y, '#888', .25);
+      y = Math.max(y, y0 + (pSort === 'az' ? 10 : k === '–' ? 17 : 13)); line(x + LET, y0, x + LET, y, '#888', .25);
       if (i < rs.length) next();
     }
     y += 5;
